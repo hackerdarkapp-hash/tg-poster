@@ -1,6 +1,7 @@
 *.session
 *.session-journal
 config.json
+.env
 state.json
 venv/
 *.log
