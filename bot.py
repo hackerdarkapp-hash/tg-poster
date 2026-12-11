@@ -2,35 +2,43 @@
 from __future__ import annotations
 
 import asyncio
-import json
-from pathlib import Path
+import os
 from typing import Any
 
 from telethon import TelegramClient, events, Button
+from telethon.sessions import StringSession
 
 from storage import read_state, update
 
-BASE_DIR = Path(__file__).resolve().parent
-CONFIG_PATH = BASE_DIR / "config.json"
 pending: dict[int, str] = {}
 
 
 def load_config() -> dict[str, Any]:
     try:
-        config = json.loads(CONFIG_PATH.read_text(encoding="utf-8"))
-    except FileNotFoundError as exc:
-        raise RuntimeError("config.json is missing; copy config.example.json and fill it in") from exc
-    except json.JSONDecodeError as exc:
-        raise RuntimeError("config.json is not valid JSON") from exc
-    if not isinstance(config, dict):
-        raise RuntimeError("config.json must contain a JSON object")
-    for key in ("api_id", "owner_id"):
-        if not isinstance(config.get(key), int) or config[key] <= 0:
-            raise RuntimeError(f"config.json {key} must be a positive integer")
-    for key in ("api_hash", "bot_token"):
-        if not isinstance(config.get(key), str) or not config[key].strip():
-            raise RuntimeError(f"config.json {key} is required")
-    return config
+        api_id = int(os.environ["TELEGRAM_API_ID"])
+        owner_id = int(os.environ["TELEGRAM_OWNER_ID"])
+    except KeyError as exc:
+        raise RuntimeError(f"{exc.args[0]} environment variable is required") from exc
+    except ValueError as exc:
+        raise RuntimeError("TELEGRAM_API_ID and TELEGRAM_OWNER_ID must be integers") from exc
+    if api_id <= 0 or owner_id <= 0:
+        raise RuntimeError("TELEGRAM_API_ID and TELEGRAM_OWNER_ID must be positive integers")
+    api_hash = os.getenv("TELEGRAM_API_HASH", "").strip()
+    bot_token = os.getenv("TELEGRAM_BOT_TOKEN", "").strip()
+    session = os.getenv("CONTROL_BOT_SESSION", "").strip()
+    if not api_hash:
+        raise RuntimeError("TELEGRAM_API_HASH environment variable is required")
+    if not bot_token:
+        raise RuntimeError("TELEGRAM_BOT_TOKEN environment variable is required")
+    if not session:
+        raise RuntimeError("CONTROL_BOT_SESSION environment variable is required")
+    return {
+        "api_id": api_id,
+        "api_hash": api_hash,
+        "bot_token": bot_token,
+        "owner_id": owner_id,
+        "session": session,
+    }
 
 
 def is_owner(event: events.common.EventCommon, owner_id: int) -> bool:
@@ -94,7 +102,9 @@ def parse_index(data: bytes, prefix: str, length: int) -> int | None:
 
 
 def build_client(config: dict[str, Any]) -> TelegramClient:
-    return TelegramClient(str(BASE_DIR / "control_bot_session"), config["api_id"], config["api_hash"])
+    return TelegramClient(
+        StringSession(config["session"]), config["api_id"], config["api_hash"]
+    )
 
 
 async def main() -> None:
