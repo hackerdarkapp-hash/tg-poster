@@ -1,12 +1,15 @@
-# Render Blueprint for the Telegram poster.
+# Free Render Web Service Blueprint.
 # Secret values are entered in the Render Dashboard because sync is false.
+# Free services have an ephemeral filesystem and may spin down when idle.
 services:
-  - type: worker
+  - type: web
     name: tg-poster
     runtime: python
+    plan: free
     region: frankfurt
     buildCommand: pip install -r requirements.txt
     startCommand: python service.py
+    healthCheckPath: /health
     autoDeployTrigger: commit
     envVars:
       - key: TELEGRAM_API_ID
@@ -22,10 +25,6 @@ services:
       - key: CONTROL_BOT_SESSION
         sync: false
       - key: STATE_PATH
-        value: /var/data/state.json
+        value: /tmp/state.json
       - key: LOG_PATH
-        value: /var/data/poster.log
-    disk:
-      name: tg-poster-data
-      mountPath: /var/data
-      sizeGB: 1
+        value: /tmp/poster.log
