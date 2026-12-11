@@ -1,6 +1,6 @@
 # Telegram Scheduled Poster
 
-A small Python 3.11+ service that periodically sends one configured message to fewer than 30 Telegram groups using a personal Telegram User API account. A separate private control bot edits the local state only; it never sends messages to groups.
+A Python 3.11+ Telegram scheduled poster that sends messages to fewer than 30 configured groups through a personal Telegram User API account. A private control bot manages the local state and never sends messages to groups.
 
 ## Requirements
 
@@ -8,45 +8,89 @@ A small Python 3.11+ service that periodically sends one configured message to f
 - A Telegram account and a phone number able to sign in
 - Telegram API credentials from [my.telegram.org](https://my.telegram.org)
 - A control bot token from BotFather
+- Two Telethon `StringSession` values: one for the personal poster account and one for the control bot
 
 Only Telethon is used as a runtime dependency.
 
-## Setup
+## Environment variables
 
-1. Create an application at [my.telegram.org](https://my.telegram.org): sign in, open **API development tools**, and copy the numeric `api_id` and `api_hash`.
-2. In Telegram, open **@BotFather**, run `/newbot`, follow the prompts, and copy the bot token.
-3. Open **@userinfobot** and copy your numeric Telegram user ID as `owner_id`.
-4. Install dependencies:
+The application does not read `config.json` and does not create Telethon `.session` files. Configure these environment variables in your shell, Render service, or another secret manager:
 
-   ```bash
-   python3 -m venv venv
-   . venv/bin/activate
-   pip install -r requirements.txt
-   ```
+| Variable | Required | Purpose |
+|---|---:|---|
+| `TELEGRAM_API_ID` | Yes | Numeric API ID from my.telegram.org |
+| `TELEGRAM_API_HASH` | Yes | API hash from my.telegram.org |
+| `TELEGRAM_BOT_TOKEN` | Yes | Token created by BotFather |
+| `TELEGRAM_OWNER_ID` | Yes | Your numeric ID from @userinfobot |
+| `POSTER_SESSION` | Yes | StringSession for the personal user account |
+| `CONTROL_BOT_SESSION` | Yes | StringSession for the control bot account |
+| `STATE_PATH` | No | Writable state path; defaults to `./state.json` |
+| `LOG_PATH` | No | Log path; defaults to `./poster.log` |
 
-5. Copy the template and edit it:
+Copy `.env.example` as a reference only. Do not commit a real `.env` file.
 
-   ```bash
-   cp config.example.json config.json
-   ```
+## Create StringSession values
 
-   Put the numeric `api_id`, the `api_hash`, the BotFather `bot_token`, and your numeric `owner_id` in `config.json`.
-
-## Run
-
-Run `poster.py` first. On its first run Telethon asks for the phone number, login code, and possibly a 2FA password. This creates `poster_session.session`; it is ignored by Git.
+Create the sessions on a trusted computer, not on a public server. Install the dependency and run this script twice with different session names:
 
 ```bash
+python3 -m venv venv
+. venv/bin/activate
+pip install -r requirements.txt
+python
+```
+
+For the personal user session, paste:
+
+```python
+from telethon.sync import TelegramClient
+from telethon.sessions import StringSession
+api_id = int(input("API ID: "))
+api_hash = input("API hash: ").strip()
+with TelegramClient(StringSession(), api_id, api_hash) as client:
+    print("POSTER_SESSION=" + client.session.save())
+```
+
+Run the same code for a bot session, but initialize it with BotFather's token:
+
+```python
+from telethon.sync import TelegramClient
+from telethon.sessions import StringSession
+api_id = int(input("API ID: "))
+api_hash = input("API hash: ").strip()
+bot_token = input("Bot token: ").strip()
+with TelegramClient(StringSession(), api_id, api_hash) as client:
+    client.start(bot_token=bot_token)
+    print("CONTROL_BOT_SESSION=" + client.session.save())
+```
+
+Keep both printed session strings secret. Anyone who obtains the user session can access that Telegram account. Revoke the session from Telegram's active sessions if it is exposed.
+
+## Run locally
+
+Export the variables before starting either process:
+
+```bash
+export TELEGRAM_API_ID="..."
+export TELEGRAM_API_HASH="..."
+export TELEGRAM_BOT_TOKEN="..."
+export TELEGRAM_OWNER_ID="..."
+export POSTER_SESSION="..."
+export CONTROL_BOT_SESSION="..."
 python poster.py
 ```
 
-After the user session is authorized, run the control bot in another terminal:
+In a second terminal with the same variables:
 
 ```bash
 python bot.py
 ```
 
-Send `/start` to the bot from the configured owner account. Add group usernames, invite links, or numeric IDs, add one or more texts, set an interval from 1 to 1440 minutes, and toggle the poster to **RUNNING**. `state.json` is created and maintained automatically.
+Send `/start` to the control bot from the configured owner account. Add group usernames, invite links, or numeric IDs, add one or more texts, set an interval from 1 to 1440 minutes, and toggle the poster to **RUNNING**.
+
+## Render deployment notes
+
+Set all required variables in the Render service's **Environment** settings. Do not put values in GitHub, `render.yaml`, source code, or build commands. Use a writable persistent disk for `STATE_PATH` if state must survive restarts. Run `poster.py` and `bot.py` as separate long-running services or use a Render setup that supports two processes; a static site is not suitable for this application.
 
 ## Verification
 
@@ -57,9 +101,7 @@ python -c "import storage; import poster; import bot; print('OK')"
 
 ## Security notes
 
-- Never commit `config.json`, session files, or `state.json`; they are excluded in `.gitignore`.
-- Treat the Telethon session file like a password: anyone with it may access the Telegram account.
-- Keep the control bot private and use a long, random BotFather token.
-- Set `owner_id` to your own numeric Telegram ID. The bot rejects all other users.
+- Never commit real environment files, API hashes, bot tokens, or StringSession values.
+- Keep the control bot private and set `TELEGRAM_OWNER_ID` to your own numeric ID.
 - Use this only in groups where you have permission to post and respect Telegram rules, group rules, and rate limits.
-- Keep `jitter_seconds` positive to reduce bursty traffic. Flood waits and slow mode responses are handled, but they should not be used to bypass platform limits.
+- Flood waits and slow mode responses are handled, but they must not be used to bypass platform limits.
