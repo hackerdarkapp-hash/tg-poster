@@ -90,9 +90,11 @@ Send `/start` to the control bot from the configured owner account. Add group us
 
 ## Render deployment
 
-The repository includes `render.yaml`. In the Render Dashboard, create a new **Blueprint**, select this repository, and choose the `render.yaml` file. It creates one persistent background worker that runs `service.py`, which starts both `poster.py` and `bot.py` in the same process so they share state. It also provisions a 1 GB persistent disk at `/var/data` for `state.json` and logs.
+The repository includes `render.yaml` configured as a **Free Web Service**. It runs `service.py`, which starts both `poster.py` and `bot.py` in one process and exposes a minimal `/health` endpoint required by Render.
 
-During the first Blueprint setup, Render prompts for every variable declared with `sync: false`: `TELEGRAM_API_ID`, `TELEGRAM_API_HASH`, `TELEGRAM_BOT_TOKEN`, `TELEGRAM_OWNER_ID`, `POSTER_SESSION`, and `CONTROL_BOT_SESSION`. Enter the values in Render's secure form; do not put them in GitHub, `render.yaml`, source code, or build commands. Background workers and persistent disks may require a paid Render plan; review the price shown by Render before applying the Blueprint.
+During the first Blueprint setup, Render prompts for every variable declared with `sync: false`: `TELEGRAM_API_ID`, `TELEGRAM_API_HASH`, `TELEGRAM_BOT_TOKEN`, `TELEGRAM_OWNER_ID`, `POSTER_SESSION`, and `CONTROL_BOT_SESSION`. Enter the values in Render's secure form; do not put them in GitHub, `render.yaml`, source code, or build commands.
+
+The free plan is for testing only: it can spin down after inactivity, may restart, and has an ephemeral filesystem. Therefore `/tmp/state.json` can be lost after a restart or redeploy. The free plan does not provide persistent disks or a Background Worker. For reliable continuous posting and durable state, use a paid Background Worker with a persistent disk.
 
 ## Verification
 
