@@ -2,14 +2,15 @@
 from __future__ import annotations
 
 import asyncio
-import json
 import logging
+import os
 import random
 from pathlib import Path
 from typing import Any
 
 from telethon import TelegramClient
 from telethon.errors import ChatWriteForbiddenError, FloodWaitError, SlowModeWaitError
+from telethon.sessions import StringSession
 from telethon.tl.functions.channels import GetFullChannelRequest
 from telethon.tl.functions.messages import GetFullChatRequest
 from telethon.tl.types import Channel, Chat
@@ -17,8 +18,7 @@ from telethon.tl.types import Channel, Chat
 from storage import read_state
 
 BASE_DIR = Path(__file__).resolve().parent
-CONFIG_PATH = BASE_DIR / "config.json"
-LOG_PATH = BASE_DIR / "poster.log"
+LOG_PATH = Path(os.getenv("LOG_PATH", str(BASE_DIR / "poster.log")))
 logging.basicConfig(
     level=logging.INFO,
     format="%(asctime)s | %(levelname)s | %(message)s",
@@ -29,18 +29,20 @@ log = logging.getLogger("poster")
 
 def load_config() -> dict[str, Any]:
     try:
-        config = json.loads(CONFIG_PATH.read_text(encoding="utf-8"))
-    except FileNotFoundError as exc:
-        raise RuntimeError("config.json is missing; copy config.example.json and fill it in") from exc
-    except json.JSONDecodeError as exc:
-        raise RuntimeError("config.json is not valid JSON") from exc
-    if not isinstance(config, dict):
-        raise RuntimeError("config.json must contain a JSON object")
-    if not isinstance(config.get("api_id"), int) or config["api_id"] <= 0:
-        raise RuntimeError("config.json api_id must be a positive integer")
-    if not isinstance(config.get("api_hash"), str) or not config["api_hash"].strip():
-        raise RuntimeError("config.json api_hash is required")
-    return config
+        api_id = int(os.environ["TELEGRAM_API_ID"])
+    except KeyError as exc:
+        raise RuntimeError("TELEGRAM_API_ID environment variable is required") from exc
+    except ValueError as exc:
+        raise RuntimeError("TELEGRAM_API_ID must be a positive integer") from exc
+    if api_id <= 0:
+        raise RuntimeError("TELEGRAM_API_ID must be a positive integer")
+    api_hash = os.getenv("TELEGRAM_API_HASH", "").strip()
+    session = os.getenv("POSTER_SESSION", "").strip()
+    if not api_hash:
+        raise RuntimeError("TELEGRAM_API_HASH environment variable is required")
+    if not session:
+        raise RuntimeError("POSTER_SESSION environment variable is required")
+    return {"api_id": api_id, "api_hash": api_hash, "session": session}
 
 
 async def resolve_target(client: TelegramClient, target: Any) -> Any | None:
@@ -114,7 +116,9 @@ async def run_cycle(client: TelegramClient) -> None:
 
 async def main() -> None:
     config = load_config()
-    client = TelegramClient(str(BASE_DIR / "poster_session"), config["api_id"], config["api_hash"])
+    client = TelegramClient(
+        StringSession(config["session"]), config["api_id"], config["api_hash"]
+    )
     try:
         await client.start()
         log.info("poster account connected")
