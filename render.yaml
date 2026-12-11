@@ -1,0 +1,31 @@
+# Render Blueprint for the Telegram poster.
+# Secret values are entered in the Render Dashboard because sync is false.
+services:
+  - type: worker
+    name: tg-poster
+    runtime: python
+    region: frankfurt
+    buildCommand: pip install -r requirements.txt
+    startCommand: python service.py
+    autoDeployTrigger: commit
+    envVars:
+      - key: TELEGRAM_API_ID
+        sync: false
+      - key: TELEGRAM_API_HASH
+        sync: false
+      - key: TELEGRAM_BOT_TOKEN
+        sync: false
+      - key: TELEGRAM_OWNER_ID
+        sync: false
+      - key: POSTER_SESSION
+        sync: false
+      - key: CONTROL_BOT_SESSION
+        sync: false
+      - key: STATE_PATH
+        value: /var/data/state.json
+      - key: LOG_PATH
+        value: /var/data/poster.log
+    disk:
+      name: tg-poster-data
+      mountPath: /var/data
+      sizeGB: 1
