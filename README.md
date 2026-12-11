@@ -88,9 +88,11 @@ python bot.py
 
 Send `/start` to the control bot from the configured owner account. Add group usernames, invite links, or numeric IDs, add one or more texts, set an interval from 1 to 1440 minutes, and toggle the poster to **RUNNING**.
 
-## Render deployment notes
+## Render deployment
 
-Set all required variables in the Render service's **Environment** settings. Do not put values in GitHub, `render.yaml`, source code, or build commands. Use a writable persistent disk for `STATE_PATH` if state must survive restarts. Run `poster.py` and `bot.py` as separate long-running services or use a Render setup that supports two processes; a static site is not suitable for this application.
+The repository includes `render.yaml`. In the Render Dashboard, create a new **Blueprint**, select this repository, and choose the `render.yaml` file. It creates one persistent background worker that runs `service.py`, which starts both `poster.py` and `bot.py` in the same process so they share state. It also provisions a 1 GB persistent disk at `/var/data` for `state.json` and logs.
+
+During the first Blueprint setup, Render prompts for every variable declared with `sync: false`: `TELEGRAM_API_ID`, `TELEGRAM_API_HASH`, `TELEGRAM_BOT_TOKEN`, `TELEGRAM_OWNER_ID`, `POSTER_SESSION`, and `CONTROL_BOT_SESSION`. Enter the values in Render's secure form; do not put them in GitHub, `render.yaml`, source code, or build commands. Background workers and persistent disks may require a paid Render plan; review the price shown by Render before applying the Blueprint.
 
 ## Verification
 
