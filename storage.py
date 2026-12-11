@@ -2,11 +2,14 @@
 from __future__ import annotations
 
 import json
+import os
 import threading
 from pathlib import Path
 from typing import Any
 
-STATE_PATH = Path(__file__).resolve().with_name("state.json")
+STATE_PATH = Path(
+    os.getenv("STATE_PATH", str(Path(__file__).resolve().with_name("state.json")))
+)
 LOCK = threading.Lock()
 DEFAULTS: dict[str, Any] = {
     "interval_minutes": 10,
